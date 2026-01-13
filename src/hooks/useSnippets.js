@@ -4,9 +4,12 @@ import * as snippetsService from '../services/snippetsService';
 
 /**
  * Hook pour gérer les snippets avec recherche et filtrage
+ * @param {string} userId - ID de l'utilisateur connecté
+ * @param {string} userEmail - Email de l'utilisateur connecté
+ * @param {boolean} isAdmin - Si l'utilisateur est admin
  * @returns {Object} État et fonctions pour manipuler les snippets
  */
-function useSnippets() {
+function useSnippets(userId, userEmail, isAdmin) {
   // États
   const [snippets, setSnippets] = useState([]); // Tous les snippets
   const [filteredSnippets, setFilteredSnippets] = useState([]); // Snippets filtrés
@@ -16,13 +19,15 @@ function useSnippets() {
   const [selectedLanguage, setSelectedLanguage] = useState(''); // Langage sélectionné pour filtrer
 
   /**
-   * Charger tous les snippets depuis Firestore
+   * Charger tous les snippets depuis Firestore (selon permissions)
    */
   const loadSnippets = useCallback(async () => {
+    if (!userId) return; // Ne rien charger si pas connecté
+
     try {
       setLoading(true);
       setError(null);
-      const data = await snippetsService.getAllSnippets();
+      const data = await snippetsService.getAllSnippets(userId, isAdmin);
       setSnippets(data);
       setFilteredSnippets(data); // Au départ, tous les snippets sont affichés
     } catch (err) {
@@ -31,7 +36,7 @@ function useSnippets() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId, isAdmin]);
 
   /**
    * Charger les snippets au montage du composant
@@ -71,7 +76,11 @@ function useSnippets() {
   const createSnippet = async (snippetData) => {
     try {
       setError(null);
-      const newSnippet = await snippetsService.createSnippet(snippetData);
+      const newSnippet = await snippetsService.createSnippet(
+        snippetData,
+        userId,
+        userEmail
+      );
 
       // Ajouter le nouveau snippet à l'état local
       setSnippets(prev => [newSnippet, ...prev]);
@@ -91,7 +100,7 @@ function useSnippets() {
   const updateSnippet = async (id, snippetData) => {
     try {
       setError(null);
-      await snippetsService.updateSnippet(id, snippetData);
+      await snippetsService.updateSnippet(id, snippetData, userId, isAdmin);
 
       // Mettre à jour l'état local
       setSnippets(prev =>
@@ -114,7 +123,7 @@ function useSnippets() {
   const deleteSnippet = async (id) => {
     try {
       setError(null);
-      await snippetsService.deleteSnippet(id);
+      await snippetsService.deleteSnippet(id, userId, isAdmin);
 
       // Retirer le snippet de l'état local
       setSnippets(prev => prev.filter(snippet => snippet.id !== id));
@@ -140,7 +149,7 @@ function useSnippets() {
   const initializeDemoData = async (demoData) => {
     try {
       setError(null);
-      await snippetsService.initializeDemoData(demoData);
+      await snippetsService.initializeDemoData(demoData, userId, userEmail);
       // Recharger les snippets après l'initialisation
       await loadSnippets();
     } catch (err) {

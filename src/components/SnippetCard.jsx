@@ -1,8 +1,11 @@
 // Composant SnippetCard : Carte d'aperçu d'un snippet
-import { Eye, Edit, Trash2, Tag } from 'lucide-react';
+import { Eye, Edit, Trash2, Tag, User } from 'lucide-react';
 import { getLanguageColor, getLanguageLabel } from '../utils/languages';
+import { canModifySnippet } from '../services/snippetsService';
 
-function SnippetCard({ snippet, onView, onEdit, onDelete }) {
+function SnippetCard({ snippet, currentUserId, isAdmin, onView, onEdit, onDelete }) {
+  // Vérifier si l'utilisateur peut modifier ce snippet
+  const canModify = canModifySnippet(snippet, currentUserId, isAdmin);
   /**
    * Tronquer le texte si trop long
    */
@@ -61,6 +64,14 @@ function SnippetCard({ snippet, onView, onEdit, onDelete }) {
           {snippet.titre}
         </h3>
 
+        {/* Auteur */}
+        {snippet.createdByEmail && (
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <User className="w-3 h-3" />
+            <span>Par {snippet.createdByEmail}</span>
+          </div>
+        )}
+
         {/* Description */}
         <p className="text-slate-400 text-sm leading-relaxed">
           {truncate(snippet.description, 120)}
@@ -106,39 +117,43 @@ function SnippetCard({ snippet, onView, onEdit, onDelete }) {
           Voir
         </button>
 
-        {/* Bouton Modifier */}
-        <button
-          onClick={() => onEdit(snippet.id)}
-          className="
-            flex items-center justify-center gap-2
-            px-4 py-2 rounded-lg
-            bg-dark-bg-2 hover:bg-dark-border
-            text-slate-300 hover:text-white
-            border border-dark-border
-            font-medium text-sm
-            transition-all duration-200
-          "
-          title="Modifier"
-        >
-          <Edit className="w-4 h-4" />
-        </button>
+        {/* Bouton Modifier - affiché seulement si l'utilisateur a les permissions */}
+        {canModify && (
+          <button
+            onClick={() => onEdit(snippet.id)}
+            className="
+              flex items-center justify-center gap-2
+              px-4 py-2 rounded-lg
+              bg-dark-bg-2 hover:bg-dark-border
+              text-slate-300 hover:text-white
+              border border-dark-border
+              font-medium text-sm
+              transition-all duration-200
+            "
+            title="Modifier"
+          >
+            <Edit className="w-4 h-4" />
+          </button>
+        )}
 
-        {/* Bouton Supprimer */}
-        <button
-          onClick={() => onDelete(snippet.id)}
-          className="
-            flex items-center justify-center gap-2
-            px-4 py-2 rounded-lg
-            bg-dark-bg-2 hover:bg-red-500
-            text-slate-300 hover:text-white
-            border border-dark-border hover:border-red-500
-            font-medium text-sm
-            transition-all duration-200
-          "
-          title="Supprimer"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        {/* Bouton Supprimer - affiché seulement si l'utilisateur a les permissions */}
+        {canModify && (
+          <button
+            onClick={() => onDelete(snippet.id)}
+            className="
+              flex items-center justify-center gap-2
+              px-4 py-2 rounded-lg
+              bg-dark-bg-2 hover:bg-red-500
+              text-slate-300 hover:text-white
+              border border-dark-border hover:border-red-500
+              font-medium text-sm
+              transition-all duration-200
+            "
+            title="Supprimer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,11 +1,14 @@
 // Composant SnippetDetail : Vue détaillée d'un snippet avec coloration syntaxique
-import { ArrowLeft, Edit, Trash2, Calendar, Tag } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, Calendar, Tag, User } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import CopyButton from './CopyButton';
 import { getLanguageColor, getLanguageLabel } from '../utils/languages';
+import { canModifySnippet } from '../services/snippetsService';
 
-function SnippetDetail({ snippet, onBack, onEdit, onDelete }) {
+function SnippetDetail({ snippet, currentUserId, isAdmin, onBack, onEdit, onDelete }) {
+  // Vérifier si l'utilisateur peut modifier ce snippet
+  const canModify = canModifySnippet(snippet, currentUserId, isAdmin);
   /**
    * Formater la date de manière lisible
    */
@@ -53,40 +56,42 @@ function SnippetDetail({ snippet, onBack, onEdit, onDelete }) {
           Retour
         </button>
 
-        {/* Actions */}
-        <div className="flex gap-3">
-          {/* Bouton Modifier */}
-          <button
-            onClick={() => onEdit(snippet.id)}
-            className="
-              flex items-center gap-2 px-4 py-2 rounded-lg
-              bg-blue-500 hover:bg-blue-600
-              text-white font-medium
-              transition-colors duration-200
-            "
-          >
-            <Edit className="w-5 h-5" />
-            Modifier
-          </button>
+        {/* Actions - affichées seulement si l'utilisateur a les permissions */}
+        {canModify && (
+          <div className="flex gap-3">
+            {/* Bouton Modifier */}
+            <button
+              onClick={() => onEdit(snippet.id)}
+              className="
+                flex items-center gap-2 px-4 py-2 rounded-lg
+                bg-blue-500 hover:bg-blue-600
+                text-white font-medium
+                transition-colors duration-200
+              "
+            >
+              <Edit className="w-5 h-5" />
+              Modifier
+            </button>
 
-          {/* Bouton Supprimer */}
-          <button
-            onClick={() => {
-              if (window.confirm('Êtes-vous sûr de vouloir supprimer ce snippet ?')) {
-                onDelete(snippet.id);
-              }
-            }}
-            className="
-              flex items-center gap-2 px-4 py-2 rounded-lg
-              bg-red-500 hover:bg-red-600
-              text-white font-medium
-              transition-colors duration-200
-            "
-          >
-            <Trash2 className="w-5 h-5" />
-            Supprimer
-          </button>
-        </div>
+            {/* Bouton Supprimer */}
+            <button
+              onClick={() => {
+                if (window.confirm('Êtes-vous sûr de vouloir supprimer ce snippet ?')) {
+                  onDelete(snippet.id);
+                }
+              }}
+              className="
+                flex items-center gap-2 px-4 py-2 rounded-lg
+                bg-red-500 hover:bg-red-600
+                text-white font-medium
+                transition-colors duration-200
+              "
+            >
+              <Trash2 className="w-5 h-5" />
+              Supprimer
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Carte principale */}
@@ -107,6 +112,19 @@ function SnippetDetail({ snippet, onBack, onEdit, onDelete }) {
           <h1 className="text-3xl font-bold text-slate-100">
             {snippet.titre}
           </h1>
+
+          {/* Auteur */}
+          {snippet.createdByEmail && (
+            <div className="flex items-center gap-2 text-slate-400">
+              <User className="w-4 h-4" />
+              <span>Créé par {snippet.createdByEmail}</span>
+              {snippet.createdBy === currentUserId && (
+                <span className="ml-2 text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">
+                  Votre snippet
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Description */}
           <p className="text-slate-300 text-lg leading-relaxed">
