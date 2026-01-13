@@ -9,7 +9,8 @@ import {
   deleteDoc,
   Timestamp,
   query,
-  orderBy
+  orderBy,
+  where
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 
@@ -17,15 +18,32 @@ import { db } from '../config/firebase';
 const COLLECTION_NAME = 'snippets';
 
 /**
- * Récupérer tous les snippets
- * @returns {Promise<Array>} Tableau de tous les snippets
+ * Vérifier si un utilisateur peut modifier un snippet
+ * @param {Object} snippet - Le snippet à vérifier
+ * @param {string} userId - ID de l'utilisateur
+ * @param {boolean} isAdmin - Si l'utilisateur est admin
+ * @returns {boolean} true si l'utilisateur peut modifier
  */
-export const getAllSnippets = async () => {
+export const canModifySnippet = (snippet, userId, isAdmin) => {
+  // Admin peut tout modifier
+  if (isAdmin) return true;
+
+  // Utilisateur peut modifier uniquement ses snippets
+  return snippet.createdBy === userId;
+};
+
+/**
+ * Récupérer tous les snippets (selon les permissions)
+ * @param {string} userId - ID de l'utilisateur connecté
+ * @param {boolean} isAdmin - Si l'utilisateur est admin
+ * @returns {Promise<Array>} Tableau des snippets accessibles
+ */
+export const getAllSnippets = async (userId, isAdmin) => {
   try {
-    // Créer une requête pour récupérer les snippets triés par date de création
+    // Tout le monde voit tous les snippets (plus de filtre par userId)
     const snippetsQuery = query(
       collection(db, COLLECTION_NAME),
-      orderBy('dateCreation', 'desc') // Les plus récents en premier
+      orderBy('dateCreation', 'desc')
     );
 
     const querySnapshot = await getDocs(snippetsQuery);
@@ -80,22 +98,30 @@ export const getSnippetById = async (id) => {
  * @param {string} snippetData.code - Code source
  * @param {string} snippetData.langage - Langage de programmation
  * @param {Array<string>} snippetData.tags - Tags
+ * @param {string} userId - ID de l'utilisateur créateur
+ * @param {string} userEmail - Email de l'utilisateur créateur
  * @returns {Promise<Object>} Le snippet créé avec son ID
  */
-export const createSnippet = async (snippetData) => {
+export const createSnippet = async (snippetData, userId, userEmail) => {
   try {
     // Valider les données requises
     if (!snippetData.titre || !snippetData.code || !snippetData.langage) {
       throw new Error('Les champs titre, code et langage sont requis');
     }
 
-    // Préparer les données avec les timestamps
+    if (!userId || !userEmail) {
+      throw new Error('Utilisateur non authentifié');
+    }
+
+    // Préparer les données avec les timestamps et l'auteur
     const newSnippet = {
       titre: snippetData.titre,
       description: snippetData.description || '',
       code: snippetData.code,
       langage: snippetData.langage,
       tags: snippetData.tags || [],
+      createdBy: userId,           // ID de l'auteur
+      createdByEmail: userEmail,   // Email de l'auteur
       dateCreation: Timestamp.now(),
       dateModification: Timestamp.now()
     };
@@ -119,17 +145,31 @@ export const createSnippet = async (snippetData) => {
  * Mettre à jour un snippet existant
  * @param {string} id - ID du snippet à modifier
  * @param {Object} snippetData - Nouvelles données du snippet
+ * @param {string} userId - ID de l'utilisateur
+ * @param {boolean} isAdmin - Si l'utilisateur est admin
  * @returns {Promise<void>}
  */
-export const updateSnippet = async (id, snippetData) => {
+export const updateSnippet = async (id, snippetData, userId, isAdmin) => {
   try {
+    // Récupérer le snippet pour vérifier les permissions
+    const snippet = await getSnippetById(id);
+
+    // Vérifier les permissions
+    if (!canModifySnippet(snippet, userId, isAdmin)) {
+      throw new Error('Vous n\'avez pas la permission de modifier ce snippet');
+    }
+
     const docRef = doc(db, COLLECTION_NAME, id);
 
-    // Préparer les données à mettre à jour
+    // Préparer les données à mettre à jour (sans modifier createdBy et createdByEmail)
     const updatedData = {
       ...snippetData,
-      dateModification: Timestamp.now() // Mettre à jour la date de modification
+      dateModification: Timestamp.now()
     };
+
+    // Ne pas écraser les champs createdBy et createdByEmail
+    delete updatedData.createdBy;
+    delete updatedData.createdByEmail;
 
     await updateDoc(docRef, updatedData);
   } catch (error) {
@@ -141,10 +181,20 @@ export const updateSnippet = async (id, snippetData) => {
 /**
  * Supprimer un snippet
  * @param {string} id - ID du snippet à supprimer
+ * @param {string} userId - ID de l'utilisateur
+ * @param {boolean} isAdmin - Si l'utilisateur est admin
  * @returns {Promise<void>}
  */
-export const deleteSnippet = async (id) => {
+export const deleteSnippet = async (id, userId, isAdmin) => {
   try {
+    // Récupérer le snippet pour vérifier les permissions
+    const snippet = await getSnippetById(id);
+
+    // Vérifier les permissions
+    if (!canModifySnippet(snippet, userId, isAdmin)) {
+      throw new Error('Vous n\'avez pas la permission de supprimer ce snippet');
+    }
+
     const docRef = doc(db, COLLECTION_NAME, id);
     await deleteDoc(docRef);
   } catch (error) {
@@ -157,12 +207,14 @@ export const deleteSnippet = async (id) => {
  * Initialiser la base de données avec les données de démo
  * Utile pour le premier lancement de l'application
  * @param {Array} demoSnippets - Tableau de snippets de démo
+ * @param {string} userId - ID de l'utilisateur admin
+ * @param {string} userEmail - Email de l'utilisateur admin
  * @returns {Promise<void>}
  */
-export const initializeDemoData = async (demoSnippets) => {
+export const initializeDemoData = async (demoSnippets, userId, userEmail) => {
   try {
     // Vérifier si des snippets existent déjà
-    const existingSnippets = await getAllSnippets();
+    const existingSnippets = await getAllSnippets(userId, true);
 
     // Si des snippets existent déjà, ne pas ajouter les données de démo
     if (existingSnippets.length > 0) {
@@ -170,9 +222,11 @@ export const initializeDemoData = async (demoSnippets) => {
       return;
     }
 
-    // Ajouter tous les snippets de démo
+    // Ajouter tous les snippets de démo (assignés à l'admin)
     console.log('Ajout des données de démo...');
-    const promises = demoSnippets.map(snippet => createSnippet(snippet));
+    const promises = demoSnippets.map(snippet =>
+      createSnippet(snippet, userId, userEmail)
+    );
     await Promise.all(promises);
     console.log('Données de démo ajoutées avec succès !');
   } catch (error) {

@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Fonction helper pour vérifier si l'utilisateur est admin
+    function isAdmin() {
+      return request.auth != null &&
+             request.auth.token.email in [
+               'benelgharib.zakarypro@gmail.com'
+             ];
+    }
+
+    // Fonction helper pour vérifier si l'utilisateur est propriétaire du snippet
+    function isOwner() {
+      return request.auth != null &&
+             resource.data.createdBy == request.auth.uid;
+    }
+
+    // Collection snippets
+    match /snippets/{snippetId} {
+
+      // Lecture (GET) :
+      // - Admin peut lire tous les snippets
+      // - User peut lire uniquement ses propres snippets
+      allow read: if isAdmin() ||
+                     (request.auth != null && resource.data.createdBy == request.auth.uid);
+
+      // Création (POST) :
+      // - Tout utilisateur connecté peut créer un snippet
+      // - Le snippet doit inclure le champ createdBy avec l'UID de l'utilisateur
+      // - Le createdBy doit correspondre à l'UID de l'utilisateur qui crée
+      allow create: if request.auth != null &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       request.resource.data.createdByEmail == request.auth.token.email;
+
+      // Mise à jour (UPDATE) :
+      // - Admin peut modifier tous les snippets
+      // - User peut modifier uniquement ses propres snippets
+      // - Les champs createdBy et createdByEmail ne peuvent pas être modifiés
+      allow update: if (isAdmin() || isOwner()) &&
+                       request.resource.data.createdBy == resource.data.createdBy &&
+                       request.resource.data.createdByEmail == resource.data.createdByEmail;
+
+      // Suppression (DELETE) :
+      // - Admin peut supprimer tous les snippets
+      // - User peut supprimer uniquement ses propres snippets
+      allow delete: if isAdmin() || isOwner();
+    }
+  }
+}

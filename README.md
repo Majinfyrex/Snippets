@@ -4,6 +4,9 @@ Une application moderne pour gérer vos snippets de code avec React, Vite, Tailw
 
 ## Fonctionnalités
 
+- **Authentification sécurisée** avec Firebase Auth (email/password)
+- **Système de rôles** : admin et utilisateur standard
+- **Permissions granulaires** : les utilisateurs ne voient et ne modifient que leurs propres snippets
 - Créer, modifier et supprimer des snippets
 - Recherche en temps réel (titre, description, tags)
 - Filtre par langage de programmation
@@ -74,6 +77,17 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=votre_sender_id
 VITE_FIREBASE_APP_ID=votre_app_id
 \`\`\`
 
+**IMPORTANT** : N'ajoutez JAMAIS de guillemets ou de virgules dans les valeurs !
+
+#### Étape 5 : Activer l'authentification et appliquer les règles de sécurité
+
+**Cette étape est OBLIGATOIRE pour que l'application fonctionne !**
+
+Suivez le guide détaillé dans le fichier [FIRESTORE_RULES_SETUP.md](./FIRESTORE_RULES_SETUP.md) qui explique comment :
+1. Activer l'authentification Email/Password dans Firebase
+2. Appliquer les règles de sécurité Firestore
+3. Vérifier que tout fonctionne correctement
+
 ### 3. Lancer l'application
 
 \`\`\`bash
@@ -84,9 +98,35 @@ L'application sera accessible sur [http://localhost:3000](http://localhost:3000)
 
 ## Utilisation
 
+### Connexion et inscription
+
+Au premier lancement, vous devrez créer un compte :
+
+1. Sur la page d'inscription, entrez votre email et un mot de passe (min. 6 caractères)
+2. Cliquez sur "S'inscrire"
+3. Vous serez automatiquement connecté
+
+**Note importante** : L'email `benelgharib.zakarypro@gmail.com` est configuré comme administrateur et a accès à tous les snippets de tous les utilisateurs.
+
+### Système de permissions
+
+L'application utilise deux rôles :
+
+#### Administrateur (`benelgharib.zakarypro@gmail.com`)
+- ✅ Voir **tous** les snippets de tous les utilisateurs
+- ✅ Navigation "Mes snippets" et "Tous les snippets"
+- ✅ Modifier et supprimer **tous** les snippets
+- 👑 Badge "ADMIN" affiché dans la navbar
+
+#### Utilisateur standard
+- ✅ Voir **uniquement ses propres** snippets
+- ✅ Créer ses propres snippets
+- ✅ Modifier et supprimer **uniquement ses propres** snippets
+- ❌ Ne peut PAS voir les snippets des autres utilisateurs
+
 ### Premier lancement
 
-Au premier lancement, l'application chargera automatiquement 15 snippets de démo incluant :
+Au premier lancement (après connexion), l'application chargera automatiquement 15 snippets de démo incluant :
 - Exemples React (hooks useState, useEffect, formulaires, custom hooks)
 - Exemples JavaScript (debounce, async/await, manipulation d'arrays)
 - Exemples CSS/Tailwind (flexbox, grid, animations)
@@ -133,7 +173,11 @@ Au premier lancement, l'application chargera automatiquement 15 snippets de dém
 \`\`\`
 src/
 ├── components/          # Composants React
+│   ├── Auth/           # Composants d'authentification
+│   │   ├── LoginPage.jsx   # Page de connexion
+│   │   └── SignupPage.jsx  # Page d'inscription
 │   ├── Layout.jsx      # Structure de base de l'app
+│   ├── Navbar.jsx      # Barre de navigation avec rôles
 │   ├── CopyButton.jsx  # Bouton copier avec feedback
 │   ├── SnippetCard.jsx # Carte d'aperçu d'un snippet
 │   ├── SnippetDetail.jsx # Vue détaillée avec code
@@ -141,15 +185,17 @@ src/
 │   ├── SearchBar.jsx   # Barre de recherche
 │   └── LanguageFilter.jsx # Filtre par langage
 ├── services/
-│   └── snippetsService.js # Fonctions CRUD Firestore
+│   ├── authService.js  # Fonctions d'authentification
+│   └── snippetsService.js # Fonctions CRUD Firestore + permissions
 ├── hooks/
+│   ├── useAuth.js      # Hook pour l'authentification
 │   └── useSnippets.js  # Hook personnalisé pour gérer l'état
 ├── config/
-│   └── firebase.js     # Configuration Firebase
+│   └── firebase.js     # Configuration Firebase (Auth + Firestore)
 ├── utils/
 │   ├── demoData.js     # 15 snippets de démo
 │   └── languages.js    # Liste des langages supportés
-├── App.jsx             # Composant principal avec routing
+├── App.jsx             # Composant principal avec routing et auth
 ├── main.jsx            # Point d'entrée
 └── index.css           # Styles Tailwind + animations
 \`\`\`
@@ -181,13 +227,14 @@ L'application supporte la coloration syntaxique pour :
 
 - Les clés Firebase dans \`.env.local\` ne doivent **jamais être commitées** sur Git
 - Le fichier \`.gitignore\` est configuré pour ignorer les fichiers sensibles
-- En mode test, Firestore autorise toutes les opérations (à sécuriser en production)
-- Les données de démo ne sont chargées qu'une seule fois au premier lancement
+- **Les règles de sécurité Firestore sont OBLIGATOIRES** pour que l'application fonctionne correctement
+- L'email admin est défini dans deux endroits : \`firestore.rules\` et \`src/services/authService.js\`
+- Les données de démo ne sont chargées qu'une seule fois au premier lancement (assignées à l'admin)
+- Les snippets contiennent les champs \`createdBy\` et \`createdByEmail\` pour gérer les permissions
 
 ## Améliorations futures possibles
 
-- Authentification utilisateur (Firebase Auth)
-- Partage de snippets entre utilisateurs
+- Partage de snippets entre utilisateurs (avec permissions)
 - Export des snippets (JSON, Markdown)
 - Thème clair/sombre commutable
 - Favoris et collections
